@@ -65,6 +65,34 @@ const $resetAbsolute = atom(false)
  * touched: payload order in the panel, attention first in the bar. */
 const $order = atom(null)
 
+/* How much taller the whole status bar is drawn: 1 leaves the app's own
+ * height alone. Applied with CSS zoom, so every item in the bar scales. */
+const BAR_SCALES = [1, 1.25, 1.5, 2]
+const $barScale = atom(1.5)
+const STORE_BAR_SCALE = 'barScale'
+const BAR_STYLE_ID = 'provider-usage-bar-scale'
+
+export function barScaleCss(scale) {
+  const value = BAR_SCALES.indexOf(scale) === -1 ? 1 : scale
+  return value === 1 ? '' : 'footer[data-slot="statusbar"]{zoom:' + value + '}'
+}
+
+function applyBarScale(scale) {
+  if (typeof document === 'undefined' || !document.head) return
+  const css = barScaleCss(scale)
+  let node = document.getElementById(BAR_STYLE_ID)
+  if (!css) {
+    if (node) node.remove()
+    return
+  }
+  if (!node) {
+    node = document.createElement('style')
+    node.id = BAR_STYLE_ID
+    document.head.appendChild(node)
+  }
+  node.textContent = css
+}
+
 const STORE_ORDER = 'providerOrder'
 const STORE_INTERVAL = 'intervalMs'
 const STORE_MODE = 'valueMode'
@@ -98,6 +126,8 @@ function bindStorage(s) {
     if (Array.isArray(bar)) $barProviders.set(bar)
     const order = storage.get(STORE_ORDER, null)
     if (Array.isArray(order)) $order.set(order.filter(x => typeof x === 'string'))
+    const scale = storage.get(STORE_BAR_SCALE, null)
+    if (BAR_SCALES.indexOf(scale) !== -1) $barScale.set(scale)
     const quota = storage.get(STORE_BAR_QUOTA, null)
     if (quota && typeof quota === 'object' && !Array.isArray(quota)) $barQuota.set(quota)
     $alertAt.set(cleanAlertMap(storage.get(STORE_ALERT_AT, null)))
@@ -109,6 +139,11 @@ function bindStorage(s) {
   $mode.listen(v => persist(STORE_MODE, v))
   $barProviders.listen(v => persist(STORE_BAR, v))
   $order.listen(v => persist(STORE_ORDER, v))
+  $barScale.listen(v => {
+    persist(STORE_BAR_SCALE, v)
+    applyBarScale(v)
+  })
+  applyBarScale($barScale.get())
   $barQuota.listen(v => persist(STORE_BAR_QUOTA, v))
   $alertAt.listen(v => persist(STORE_ALERT_AT, v))
   $resetAbsolute.listen(v => persist(STORE_RESET_ABSOLUTE, v))
@@ -1227,7 +1262,9 @@ function BarDetail() {
   const sessionProvider = useValue($sessionProvider)
   const choice = useValue($barQuota)
   const order = useValue($order)
-  const avail = useAvailPx()
+  const scale = useValue($barScale)
+  const room = useAvailPx()
+  const avail = room === null ? null : Math.round(room / scale)
 
   useEffect(() => {
     return watchSessionProvider(host, host.state.focusedSessionId, host.state.model, v => $sessionProvider.set(v))
@@ -2081,6 +2118,7 @@ function UsagePanel() {
   const [alertFor, setAlertFor] = useState(null)
   const [spinning, setSpinning] = useState(false)
   const order = useValue($order)
+  const barScale = useValue($barScale)
   const [dragId, setDragId] = useState(null)
   const [overId, setOverId] = useState(null)
 
@@ -2269,6 +2307,25 @@ function UsagePanel() {
               onChange: id => $mode.set(id),
               label: 'Value shown'
             })
+          })
+        ]
+      }),
+      jsxs('div', {
+        key: 'size',
+        style: {
+          display: 'flex', alignItems: 'center', gap: 8,
+          borderTop: '1px solid var(--ui-stroke-tertiary)', padding: '9px 14px'
+        },
+        children: [
+          jsx('span', {
+            style: { fontSize: 11, color: 'var(--ui-text-secondary)', whiteSpace: 'nowrap' },
+            children: 'bar size'
+          }),
+          miniSegments({
+            options: BAR_SCALES.map(v => ({ id: String(v), label: v + 'x' })),
+            value: String(barScale),
+            onChange: id => $barScale.set(Number(id)),
+            label: 'Bar size'
           })
         ]
       })

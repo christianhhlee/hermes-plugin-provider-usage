@@ -767,6 +767,14 @@ test('a mark is drawn in its brand colour and only the figure tints near a limit
   assert.equal(amber[0].type, 'span')
 })
 
+test('barScaleCss zooms the status bar and writes nothing at 1x or a bad value', async () => {
+  const { barScaleCss } = await loadPlugin()
+  assert.equal(barScaleCss(1.5), 'footer[data-slot="statusbar"]{zoom:1.5}')
+  assert.equal(barScaleCss(1), '')
+  assert.equal(barScaleCss(7), '')
+  assert.equal(barScaleCss('2'), '')
+})
+
 test('watchSessionProvider ignores a stale reply from the previous session', async () => {
   const { watchSessionProvider } = await loadPlugin()
   const atomLike = initial => {
@@ -3528,7 +3536,12 @@ test('the footer keeps auto refresh and the value control on one row', async () 
     view.rendered,
     n => n.type === 'div' && n.props && n.props.style && n.props.style.padding === '9px 14px'
   )
-  assert.equal(foot.length, 1)
+  assert.equal(foot.length, 2)
+  assert.ok(nodeText(foot[1]).includes('bar size'))
+  assert.deepEqual(
+    findNodes(foot[1], n => n.type === 'button').map(n => nodeText(n)),
+    ['1x', '1.25x', '1.5x', '2x']
+  )
   assert.equal(foot[0].props.style.display, 'flex')
   assert.equal(foot[0].props.style.gap, 8)
   assert.ok(nodeText(foot[0]).includes('auto refresh'))

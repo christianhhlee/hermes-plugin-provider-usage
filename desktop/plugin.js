@@ -2164,17 +2164,6 @@ function UsagePanel() {
 
 /* ---------- registration ---------- */
 
-const ICON = jsx('svg', {
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  style: { width: 12, height: 12, display: 'block' },
-  children: [jsx('path', { d: 'm12 14 4-4' }), jsx('path', { d: 'M3.34 19a10 10 0 1 1 17.32 0' })]
-})
-
 export default {
   id: 'provider-usage',
   name: 'Provider Usage',
@@ -2197,7 +2186,6 @@ export default {
       order: 40,
       data: {
         id: 'provider-usage',
-        icon: ICON,
         detail: jsx(BarDetail, {}),
         variant: 'menu',
         menuAlign: 'end',

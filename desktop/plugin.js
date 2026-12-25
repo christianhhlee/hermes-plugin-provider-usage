@@ -61,6 +61,11 @@ const $barQuota = atom({})
  * and time ("resets Tue 2 Dec, 11:02"). One choice for every provider (#75). */
 const $resetAbsolute = atom(false)
 
+/* The order the user dragged the providers into, as provider ids. null = never
+ * touched: payload order in the panel, attention first in the bar. */
+const $order = atom(null)
+
+const STORE_ORDER = 'providerOrder'
 const STORE_INTERVAL = 'intervalMs'
 const STORE_MODE = 'valueMode'
 const STORE_ALERTS = 'alerts'
@@ -91,6 +96,8 @@ function bindStorage(s) {
     if (mode === 'used' || mode === 'remaining') $mode.set(mode)
     const bar = storage.get(STORE_BAR, null)
     if (Array.isArray(bar)) $barProviders.set(bar)
+    const order = storage.get(STORE_ORDER, null)
+    if (Array.isArray(order)) $order.set(order.filter(x => typeof x === 'string'))
     const quota = storage.get(STORE_BAR_QUOTA, null)
     if (quota && typeof quota === 'object' && !Array.isArray(quota)) $barQuota.set(quota)
     $alertAt.set(cleanAlertMap(storage.get(STORE_ALERT_AT, null)))
@@ -101,6 +108,7 @@ function bindStorage(s) {
   $interval.listen(v => persist(STORE_INTERVAL, v))
   $mode.listen(v => persist(STORE_MODE, v))
   $barProviders.listen(v => persist(STORE_BAR, v))
+  $order.listen(v => persist(STORE_ORDER, v))
   $barQuota.listen(v => persist(STORE_BAR_QUOTA, v))
   $alertAt.listen(v => persist(STORE_ALERT_AT, v))
   $resetAbsolute.listen(v => persist(STORE_RESET_ABSOLUTE, v))
@@ -409,6 +417,32 @@ export function pinnedIds(set, ids) {
   const pinned = Array.isArray(set) ? set : []
   if (!Array.isArray(ids)) return []
   return ids.filter(id => pinned.indexOf(id) !== -1)
+}
+
+/* Providers in the saved order; any the order does not name keep their own
+ * order after the named ones. */
+export function orderProviders(providers, order) {
+  const rows = Array.isArray(providers) ? providers.slice() : []
+  if (!Array.isArray(order) || !order.length) return rows
+  const rank = p => {
+    const at = order.indexOf(p && p.id)
+    return at === -1 ? order.length : at
+  }
+  return rows
+    .map((p, i) => ({ p: p, i: i, r: rank(p) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map(x => x.p)
+}
+
+/* ids with `id` moved to where `target` sits. */
+export function moveId(ids, id, target) {
+  const list = Array.isArray(ids) ? ids.slice() : []
+  const from = list.indexOf(id)
+  const to = list.indexOf(target)
+  if (from === -1 || to === -1 || from === to) return list
+  list.splice(from, 1)
+  list.splice(to, 0, id)
+  return list
 }
 
 export function togglePin(set, id) {
@@ -1017,6 +1051,21 @@ const LOGOS = {
   'deepseek': ['M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z']
 }
 
+/* Brand colour per mark. A brand whose mark is black or white follows the
+ * theme's text colour instead. */
+const LOGO_COLORS = {
+  anthropic: '#D97757',
+  antigravity: '#3186FF',
+  openrouter: '#6566F1',
+  'kimi-coding': '#1783FF',
+  minimax: '#F23F5D',
+  deepseek: '#4D6BFE'
+}
+
+export function logoColor(id) {
+  return Object.prototype.hasOwnProperty.call(LOGO_COLORS, id) ? LOGO_COLORS[id] : 'var(--ui-text-secondary)'
+}
+
 export function hasLogo(id) {
   return typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOGOS, id)
 }
@@ -1030,7 +1079,7 @@ function logoMark(entry) {
     fillRule: 'evenodd',
     role: 'img',
     'aria-label': entry.name || entry.code,
-    style: { flex: 'none', display: 'block' },
+    style: { flex: 'none', display: 'block', color: logoColor(entry.id) },
     children: LOGOS[entry.id].map((d, i) => jsx('path', { key: i, d: d }))
   })
 }
@@ -1039,6 +1088,8 @@ const CHAR_PX = 6.5
 
 function barOrder(entries) {
   const list = Array.isArray(entries) ? entries.slice() : []
+  const fixed = $order.get()
+  if (Array.isArray(fixed) && fixed.length) return list
   return list.filter(e => e && e.attention).concat(list.filter(e => !(e && e.attention)))
 }
 
@@ -1175,6 +1226,7 @@ function BarDetail() {
   const barSet = useValue($barProviders)
   const sessionProvider = useValue($sessionProvider)
   const choice = useValue($barQuota)
+  const order = useValue($order)
   const avail = useAvailPx()
 
   useEffect(() => {
@@ -1188,7 +1240,7 @@ function BarDetail() {
   if (isError) return 'backend down'
   if (!data) return '…'
   if (staleBackend(data)) return 'restart dashboard'
-  return barContent(barModel(data.providers || [], barSet, sessionProvider, mode, avail, choice))
+  return barContent(barModel(orderProviders(data.providers || [], order), barSet, sessionProvider, mode, avail, choice))
 }
 
 /* Hook-free render of a bar model: tests build the model and read this. */
@@ -1240,8 +1292,8 @@ export function barContent(model) {
     if (i && !gap) parts.push(' · ')
     parts.push(jsxs('span', {
       key: e.id,
-      style: { display: 'inline-flex', alignItems: 'center', gap: 3, marginLeft: gap, color: color },
-      children: [logoMark(e), barValue(e, true)]
+      style: { display: 'inline-flex', alignItems: 'center', gap: 3, marginLeft: gap },
+      children: [logoMark(e), jsx('span', { key: 'v', style: { color: color }, children: barValue(e, true) })]
     }))
   })
   return jsx('span', {
@@ -1302,7 +1354,8 @@ function BarTip() {
   const barSet = useValue($barProviders)
   const sessionProvider = useValue($sessionProvider)
   const choice = useValue($barQuota)
-  const rows = data && Array.isArray(data.providers) ? data.providers : []
+  const order = useValue($order)
+  const rows = orderProviders(data && Array.isArray(data.providers) ? data.providers : [], order)
   if (staleBackend(data)) return STALE_BACKEND_TEXT
   const model = barModel(rows, barSet, sessionProvider, mode, null, choice)
   return tipBody(tipEntries(model.entries), data ? clockOf(data.fetched_at) : '')
@@ -1831,8 +1884,50 @@ export function providerRowElement(p, ctx) {
     padding: '7px 14px 9px',
     borderBottom: '1px solid var(--ui-stroke-tertiary)',
     background: open ? 'var(--ui-bg-elevated)' : 'transparent',
+    boxShadow: ctx.dropHere ? 'inset 0 2px 0 var(--ui-accent)' : undefined,
     opacity: opacity
   })
+  const dropProps = ctx.onDrop
+    ? {
+        onDragOver: e => {
+          if (!ctx.dragging) return
+          e.preventDefault()
+          if (ctx.onDragOver) ctx.onDragOver()
+        },
+        onDrop: e => {
+          e.preventDefault()
+          ctx.onDrop()
+        }
+      }
+    : {}
+  const grip = ctx.onDragStart
+    ? jsx('span', {
+        key: 'grip',
+        draggable: true,
+        title: 'Drag to reorder',
+        'aria-label': 'Reorder ' + p.name,
+        onDragStart: e => {
+          try {
+            e.dataTransfer.effectAllowed = 'move'
+            e.dataTransfer.setData('text/plain', p.id)
+          } catch {
+            /* no data transfer: the drag still starts */
+          }
+          ctx.onDragStart()
+        },
+        onDragEnd: ctx.onDragEnd,
+        style: { display: 'inline-flex', flex: 'none', cursor: 'grab', color: 'var(--ui-text-quaternary)' },
+        children: jsx('svg', {
+          viewBox: '0 0 24 24',
+          width: 11,
+          height: 11,
+          fill: 'currentColor',
+          children: [[9, 6], [15, 6], [9, 12], [15, 12], [9, 18], [15, 18]].map((c, i) =>
+            jsx('circle', { key: i, cx: c[0], cy: c[1], r: 1.6 })
+          )
+        })
+      })
+    : null
 
   const header = jsxs('div', {
     style: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 },
@@ -1897,13 +1992,15 @@ export function providerRowElement(p, ctx) {
         },
         children: note || watch || stale
       }),
-      toggle
+      toggle,
+      grip
     ]
   })
 
   if (p.status !== 'ok' && !all.length) {
     const text = p.error || 'fetch failed'
     return jsxs('div', {
+      ...dropProps,
       style: rowStyle(1),
       children: [
         header,
@@ -1926,6 +2023,7 @@ export function providerRowElement(p, ctx) {
   }
 
   return jsxs('div', {
+    ...dropProps,
     style: rowStyle(p.stale === true && all.length ? 0.6 : 1),
     children: [
       header,
@@ -1982,6 +2080,9 @@ function UsagePanel() {
   const [tabs, setTabs] = useState({})
   const [alertFor, setAlertFor] = useState(null)
   const [spinning, setSpinning] = useState(false)
+  const order = useValue($order)
+  const [dragId, setDragId] = useState(null)
+  const [overId, setOverId] = useState(null)
 
   const refresh = () => {
     if (spinning) return
@@ -1998,7 +2099,7 @@ function UsagePanel() {
       ? 'unreachable'
       : 'loading…'
 
-  const provs = data && Array.isArray(data.providers) ? data.providers : []
+  const provs = orderProviders(data && Array.isArray(data.providers) ? data.providers : [], order)
   const ids = provs.map(x => x.id)
   const pinnedCount = pinnedIds(pins, ids).length
   const everyPinned = allPinned(pins, ids)
@@ -2042,6 +2143,19 @@ function UsagePanel() {
             onAlertClose: () => setAlertFor(null),
             onAlert: (rowKey, value) => setAlert(p.id, rowKey, value),
             onPin: () => $barProviders.set(togglePin($barProviders.get(), p.id)),
+            dragging: dragId !== null,
+            dropHere: dragId !== null && overId === p.id && dragId !== p.id,
+            onDragStart: () => setDragId(p.id),
+            onDragOver: () => setOverId(p.id),
+            onDragEnd: () => {
+              setDragId(null)
+              setOverId(null)
+            },
+            onDrop: () => {
+              if (dragId !== null) $order.set(moveId(ids, dragId, p.id))
+              setDragId(null)
+              setOverId(null)
+            },
             resetAbsolute: resetAbsolute,
             onResetFlip: flipResetForm,
             now: now

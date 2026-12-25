@@ -729,6 +729,44 @@ test('a bar of marks fits where the words would not', async () => {
   assert.equal(barModel(provs, pins, null, 'used', 60).layout.mode, 'meters')
 })
 
+test('orderProviders applies a saved order and keeps unnamed providers after it', async () => {
+  const { orderProviders, moveId } = await loadPlugin()
+  const provs = ['a', 'b', 'c', 'd'].map(id => ({ id: id }))
+  assert.deepEqual(orderProviders(provs, null).map(p => p.id), ['a', 'b', 'c', 'd'])
+  assert.deepEqual(orderProviders(provs, ['c', 'gone', 'a']).map(p => p.id), ['c', 'a', 'b', 'd'])
+  assert.deepEqual(moveId(['a', 'b', 'c', 'd'], 'd', 'b'), ['a', 'd', 'b', 'c'])
+  assert.deepEqual(moveId(['a', 'b', 'c', 'd'], 'a', 'c'), ['b', 'c', 'a', 'd'])
+  assert.deepEqual(moveId(['a', 'b'], 'a', 'zz'), ['a', 'b'])
+})
+
+test('a provider row carries a grip and drops only when a reorder is wired', async () => {
+  const { providerRowElement } = await loadPlugin()
+  const p = okProvider('anthropic', 'Anthropic', 'claude', 49, false)
+  const plain = providerRowElement(p, { mode: 'used', pins: [], now: Date.now() })
+  assert.equal(findNodes(plain, n => n.props && n.props.draggable === true).length, 0)
+  let dropped = 0
+  const wired = providerRowElement(p, {
+    mode: 'used', pins: [], now: Date.now(), dragging: true,
+    onDragStart: () => {}, onDragEnd: () => {}, onDragOver: () => {}, onDrop: () => { dropped += 1 }
+  })
+  assert.equal(findNodes(wired, n => n.props && n.props.draggable === true).length, 1)
+  wired.props.onDrop({ preventDefault() {} })
+  assert.equal(dropped, 1)
+})
+
+test('a mark is drawn in its brand colour and only the figure tints near a limit', async () => {
+  const { barModel, barContent, logoColor } = await loadPlugin()
+  assert.equal(logoColor('anthropic'), '#D97757')
+  assert.equal(logoColor('openai-codex'), 'var(--ui-text-secondary)')
+  const provs = [okProvider('anthropic', 'Anthropic', 'claude', 95, true)]
+  const content = barContent(barModel(provs, ['anthropic'], null, 'used', null))
+  const mark = findNodes(content, n => n.type === 'svg')[0]
+  assert.equal(mark.props.style.color, '#D97757')
+  const amber = findNodes(content, n => n.props && n.props.style && n.props.style.color === WARN_COLOR)
+  assert.equal(amber.length, 1)
+  assert.equal(amber[0].type, 'span')
+})
+
 test('watchSessionProvider ignores a stale reply from the previous session', async () => {
   const { watchSessionProvider } = await loadPlugin()
   const atomLike = initial => {
@@ -1165,9 +1203,11 @@ test('group headings carry their own padding', async () => {
   assert.equal(plain.props.style.color, 'var(--ui-text-tertiary)')
 })
 
-test('desktop/plugin.js has no hex or rgb colours', async () => {
+test('desktop/plugin.js has no hex or rgb colours outside the brand colours', async () => {
   const { readFile } = await import('node:fs/promises')
-  const source = await readFile(new URL('../../desktop/plugin.js', import.meta.url), 'utf8')
+  const whole = await readFile(new URL('../../desktop/plugin.js', import.meta.url), 'utf8')
+  const source = whole.replace(/const LOGO_COLORS = \{[^}]*\}/, '')
+  assert.notEqual(source, whole)
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(source), false)
   assert.equal(/rgba?\(/.test(source), false)
 })

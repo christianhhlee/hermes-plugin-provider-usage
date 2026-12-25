@@ -9,6 +9,11 @@ repository; the date is the release date.
   `agy usage --json`. The one subprocess this plugin runs.
 - [behaviour] The status bar draws a provider's logo and a bare figure in
   place of its short name. Logo paths are from lobe-icons (MIT).
+- [behaviour] Logos are in their brand colour; only the figure tints yellow or
+  amber near a limit. The gauge icon is gone from the bar.
+- [feature] Drag a provider by its grip in the panel to reorder. The bar
+  follows the same order, and stops moving near-limit providers to the front
+  once an order is set.
 
 ## 0.4.4 (2026-12-01)
 

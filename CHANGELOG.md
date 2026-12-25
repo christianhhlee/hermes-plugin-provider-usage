@@ -3,6 +3,13 @@
 Notable changes to the Provider Usage plugin. Versions follow the tags in this
 repository; the date is the release date.
 
+## Fork changes (2026-12-25)
+
+- [feature] Antigravity (Gemini) card: weekly and 5h quota read from
+  `agy usage --json`. The one subprocess this plugin runs.
+- [behaviour] The status bar draws a provider's logo and a bare figure in
+  place of its short name. Logo paths are from lobe-icons (MIT).
+
 ## 0.4.4 (2026-12-01)
 
 Panel:

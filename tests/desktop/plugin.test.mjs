@@ -573,10 +573,10 @@ test('barModel follows the session provider when nothing is pinned', async () =>
   assert.equal(followed.following, true)
   assert.deepEqual(followed.entries.map(e => e.id), ['anthropic'])
   assert.equal(barContent(followed).props.children.length, 1)
-  assert.equal(nodeText(barContent(followed)), 'claude 95%')
+  assert.equal(nodeText(barContent(followed)), '95')
   const amber = findNodes(barContent(followed), n => n.props && n.props.style && n.props.style.color === WARN_COLOR)
   assert.equal(amber.length, 1)
-  assert.equal(nodeText(amber[0]), 'claude 95%')
+  assert.equal(nodeText(amber[0]), '95')
 })
 
 test('barModel uses the provider code and falls back to its id', async () => {
@@ -610,7 +610,7 @@ test('barContent renders two pins in full text with the attention entry amber', 
     ]
   }
   const cases = [
-    [[okProvider('zai', 'Zai', 'zai', 20, false), okProvider('anthropic', 'Anthropic', 'claude', 95, true)], ['zai', 'anthropic'], null, 'claude 95% · zai 20%', 'claude 95%'],
+    [[okProvider('zai', 'Zai', 'zai', 20, false), okProvider('anthropic', 'Anthropic', 'claude', 95, true)], ['zai', 'anthropic'], null, '9520', '95'],
     [[mixed], ['mixed'], { mixed: 'monthly' }, 'mixed 70%', 'mixed 70%']
   ]
   for (const [provs, pins, choice, text, amberText] of cases) {
@@ -692,10 +692,41 @@ test('a pinned provider in error stays in the bar as a dash', async () => {
   assert.deepEqual(pinned.entries.map(e => e.id), ['openrouter'])
   assert.equal(pinned.entries[0].value, '-')
   assert.equal(pinned.entries[0].attention, false)
-  assert.equal(nodeText(barContent(pinned)), 'openrouter -')
+  assert.equal(nodeText(barContent(pinned)), '-')
   const followed = barModel(provs, null, 'openrouter', 'used', null)
   assert.deepEqual(followed.entries.map(e => e.id), ['openrouter'])
-  assert.equal(nodeText(barContent(followed)), 'openrouter -')
+  assert.equal(nodeText(barContent(followed)), '-')
+})
+
+test('barContent draws a mark in place of the code for a known provider', async () => {
+  const { barModel, barContent, hasLogo } = await loadPlugin()
+  for (const id of ['anthropic', 'openai-codex', 'antigravity', 'openrouter', 'opencode-go']) {
+    assert.equal(hasLogo(id), true, id)
+  }
+  assert.equal(hasLogo('nous'), false)
+  assert.equal(hasLogo('toString'), false)
+  const provs = [
+    okProvider('anthropic', 'Anthropic', 'claude', 49, false),
+    okProvider('antigravity', 'Antigravity', 'agy', 50, false),
+    okProvider('nous', 'Nous', 'nous', 7, false)
+  ]
+  const content = barContent(barModel(provs, ['anthropic', 'antigravity', 'nous'], null, 'used', null))
+  const marks = findNodes(content, n => n.type === 'svg')
+  assert.deepEqual(marks.map(n => n.props['aria-label']), ['Anthropic', 'Antigravity'])
+  assert.ok(findNodes(content, n => n.type === 'path').length >= 2)
+  assert.equal(nodeText(content), '4950 · nous 7%')
+})
+
+test('a bar of marks fits where the words would not', async () => {
+  const { barModel } = await loadPlugin()
+  const provs = [
+    okProvider('anthropic', 'Anthropic', 'claude', 49, false),
+    okProvider('openai-codex', 'OpenAI Codex', 'codex', 97, false),
+    okProvider('antigravity', 'Antigravity', 'agy', 50, false)
+  ]
+  const pins = provs.map(p => p.id)
+  assert.equal(barModel(provs, pins, null, 'used', 120).layout.mode, 'full')
+  assert.equal(barModel(provs, pins, null, 'used', 60).layout.mode, 'meters')
 })
 
 test('watchSessionProvider ignores a stale reply from the previous session', async () => {

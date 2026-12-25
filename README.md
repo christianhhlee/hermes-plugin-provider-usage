@@ -1,5 +1,14 @@
 # Provider Usage
 
+> **This fork** (`christianhhlee/hermes-plugin-provider-usage`) is Christian's own copy of
+> [PhoeniXAbhisheK's plugin](https://github.com/PhoeniXAbhisheK/hermes-plugin-provider-usage).
+> Two changes: an Antigravity (Gemini) card read from `agy usage --json`, and a status
+> bar that draws each provider's logo with a bare figure in place of its short name.
+> Steps and open items are in `tracker.md`. Install with
+> `hermes plugins install https://github.com/christianhhlee/hermes-plugin-provider-usage`.
+> After each push: `hermes plugins update provider-usage`, then `hermes gateway restart`.
+> Pull upstream changes with `git fetch upstream && git merge upstream/main`.
+
 ![Provider Usage banner](media/banner.png)
 
 Per-provider quota and balance readout in the Hermes desktop status bar:
@@ -21,7 +30,8 @@ providers are omitted from the panel entirely.
 
 ## What it shows
 
-- **Status bar**: the providers you pin, e.g. `claude 49% · opencode 99% · codex 97%`.
+- **Status bar**: the providers you pin, each as its logo and a bare figure.
+  A provider with no logo (Nous) keeps its short name, e.g. `nous 7%`.
   Each shows its most used window unless you pick one with "Show in status bar".
   With no pins, the bar follows the provider of the chat you are in. From four
   pins the `%` sign drops, and from seven the pins turn into small meters. A

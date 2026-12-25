@@ -14,9 +14,10 @@ repository; the date is the release date.
 - [feature] Drag a provider by its grip in the panel to reorder. The bar
   follows the same order, and stops moving near-limit providers to the front
   once an order is set.
-- [feature] Bar size in the panel footer (1x, 1.25x, 1.5x, 2x; 1.5x by
-  default) makes the whole status bar taller with CSS zoom, every item in it
-  included.
+- [feature] The status bar is resizable: drag its top edge, or use the bar
+  size slider in the panel (1x to 2.5x, 1.5x by default). Double-click the
+  edge for 1x. It scales the whole bar with CSS zoom, every item included, in
+  both the classic footer and the floating bar.
 
 ## 0.4.4 (2026-12-01)
 

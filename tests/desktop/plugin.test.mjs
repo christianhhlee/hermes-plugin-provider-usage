@@ -767,12 +767,26 @@ test('a mark is drawn in its brand colour and only the figure tints near a limit
   assert.equal(amber[0].type, 'span')
 })
 
-test('barScaleCss zooms the status bar and writes nothing at 1x or a bad value', async () => {
-  const { barScaleCss } = await loadPlugin()
-  assert.equal(barScaleCss(1.5), 'footer[data-slot="statusbar"]{zoom:1.5}')
-  assert.equal(barScaleCss(1), '')
-  assert.equal(barScaleCss(7), '')
-  assert.equal(barScaleCss('2'), '')
+test('barScaleCss zooms both bars and writes only the edge cursor at 1x', async () => {
+  const { barScaleCss, clampBarScale } = await loadPlugin()
+  const css = barScaleCss(1.5)
+  assert.ok(css.includes('footer[data-slot="statusbar"]{zoom:1.5}'))
+  assert.ok(css.includes('[data-slot=portal-status-bar]{zoom:1.5;'))
+  assert.ok(css.includes('--portal-workspace-inset-bottom:calc(var(--portal-status-bar-open-inset) + var(--portal-status-bar-height) * 0.5)'))
+  assert.equal(barScaleCss(1).includes('zoom'), false)
+  assert.equal(barScaleCss('nope').includes('zoom'), false)
+  assert.equal(clampBarScale(7), 2.5)
+  assert.equal(clampBarScale(0.2), 1)
+  assert.equal(clampBarScale(null), 1)
+  assert.equal(clampBarScale('1.333'), 1.33)
+})
+
+test('dragBarScale puts the top edge of the bar under the pointer', async () => {
+  const { dragBarScale } = await loadPlugin()
+  assert.equal(dragBarScale(900, 870, 20), 1.5)
+  assert.equal(dragBarScale(900, 895, 20), 1)
+  assert.equal(dragBarScale(900, 700, 20), 2.5)
+  assert.equal(dragBarScale(900, 870, 0), 1)
 })
 
 test('watchSessionProvider ignores a stale reply from the previous session', async () => {
@@ -3538,10 +3552,11 @@ test('the footer keeps auto refresh and the value control on one row', async () 
   )
   assert.equal(foot.length, 2)
   assert.ok(nodeText(foot[1]).includes('bar size'))
-  assert.deepEqual(
-    findNodes(foot[1], n => n.type === 'button').map(n => nodeText(n)),
-    ['1x', '1.25x', '1.5x', '2x']
-  )
+  const slider = findNodes(foot[1], n => n.type === 'input')
+  assert.equal(slider.length, 1)
+  assert.equal(slider[0].props.type, 'range')
+  assert.equal(slider[0].props.value, 1.5)
+  assert.ok(nodeText(foot[1]).includes('1.5x'))
   assert.equal(foot[0].props.style.display, 'flex')
   assert.equal(foot[0].props.style.gap, 8)
   assert.ok(nodeText(foot[0]).includes('auto refresh'))

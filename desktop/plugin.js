@@ -65,32 +65,114 @@ const $resetAbsolute = atom(false)
  * touched: payload order in the panel, attention first in the bar. */
 const $order = atom(null)
 
-/* How much taller the whole status bar is drawn: 1 leaves the app's own
- * height alone. Applied with CSS zoom, so every item in the bar scales. */
-const BAR_SCALES = [1, 1.25, 1.5, 2]
+/* How much larger the whole status bar is drawn: 1 leaves the app's own size
+ * alone. Applied with CSS zoom, so every item in the bar scales. Set by
+ * dragging the bar's top edge or with the slider in the panel. */
+const BAR_SCALE_MIN = 1
+const BAR_SCALE_MAX = 2.5
 const $barScale = atom(1.5)
 const STORE_BAR_SCALE = 'barScale'
 const BAR_STYLE_ID = 'provider-usage-bar-scale'
+const BAR_EDGE_ATTR = 'data-provider-usage-bar-edge'
+const BAR_EDGE_PX = 5
+/* The app draws one of two bars: the classic footer or the floating one. */
+const BAR_SELECTOR = 'footer[data-slot="statusbar"],[data-slot="portal-status-bar"]'
+
+export function clampBarScale(value) {
+  const n = Number(value)
+  if (typeof value === 'boolean' || value === null || value === '' || !isFinite(n)) return 1
+  return Math.round(Math.min(BAR_SCALE_MAX, Math.max(BAR_SCALE_MIN, n)) * 100) / 100
+}
 
 export function barScaleCss(scale) {
-  const value = BAR_SCALES.indexOf(scale) === -1 ? 1 : scale
-  return value === 1 ? '' : 'footer[data-slot="statusbar"]{zoom:' + value + '}'
+  const v = clampBarScale(scale)
+  const edge = ':root[' + BAR_EDGE_ATTR + '],:root[' + BAR_EDGE_ATTR + '] *{cursor:ns-resize!important}'
+  if (v === 1) return edge
+  const floating = ':root[data-shell=portal] [data-slot=portal-status-bar]'
+  return [
+    edge,
+    'footer[data-slot="statusbar"]{zoom:' + v + '}',
+    /* The floating bar's width cap is in its own zoomed pixels: divide it back. */
+    floating + '{zoom:' + v + ';max-width:calc((100vw - var(--global-nav-width) - 2 * var(--portal-workspace-inset-end)) / ' + v + ')}',
+    /* Keep the open bar's bottom and right gaps where the app put them. */
+    floating + '[data-open]{inset-block-end:calc(var(--portal-status-bar-floor) / ' + v + ');' +
+      'inset-inline-end:calc(var(--portal-workspace-inset-end) / ' + v + ')}',
+    /* Room the page keeps free under the chat: the app's own plus the growth. */
+    ':root[data-shell=portal][data-portal-status-bar]:not([data-viewport-short],[data-virtual-keyboard=open])' +
+      '{--portal-workspace-inset-bottom:calc(var(--portal-status-bar-open-inset) + var(--portal-status-bar-height) * ' +
+      Math.round((v - 1) * 100) / 100 + ')}'
+  ].join('')
 }
 
 function applyBarScale(scale) {
   if (typeof document === 'undefined' || !document.head) return
-  const css = barScaleCss(scale)
   let node = document.getElementById(BAR_STYLE_ID)
-  if (!css) {
-    if (node) node.remove()
-    return
-  }
   if (!node) {
     node = document.createElement('style')
     node.id = BAR_STYLE_ID
     document.head.appendChild(node)
   }
-  node.textContent = css
+  node.textContent = barScaleCss(scale)
+}
+
+/* The scale that puts the bar's top edge under the pointer. */
+export function dragBarScale(bottom, pointerY, baseHeight) {
+  if (!(baseHeight > 0)) return 1
+  return clampBarScale((bottom - pointerY) / baseHeight)
+}
+
+let barResizeBound = false
+
+/* Drag the bar's top edge to resize it; double-click the edge for 1x. */
+function bindBarResize() {
+  if (barResizeBound || typeof document === 'undefined') return
+  barResizeBound = true
+  const root = document.documentElement
+  let drag = null
+  const edgeHit = e => {
+    const target = e.target
+    const bar = target && typeof target.closest === 'function' ? target.closest(BAR_SELECTOR) : null
+    if (!bar) return null
+    const rect = bar.getBoundingClientRect()
+    const fromTop = e.clientY - rect.top
+    return fromTop >= -1 && fromTop <= BAR_EDGE_PX ? rect : null
+  }
+  const stop = e => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  document.addEventListener('pointermove', e => {
+    if (drag) {
+      drag.scale = dragBarScale(drag.bottom, e.clientY, drag.base)
+      applyBarScale(drag.scale)
+      stop(e)
+      return
+    }
+    root.toggleAttribute(BAR_EDGE_ATTR, edgeHit(e) !== null)
+  }, true)
+  document.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return
+    const rect = edgeHit(e)
+    if (!rect) return
+    const scale = clampBarScale($barScale.get())
+    drag = { bottom: rect.bottom, base: rect.height / scale, scale: scale }
+    root.setAttribute(BAR_EDGE_ATTR, '')
+    stop(e)
+  }, true)
+  const end = () => {
+    if (!drag) return
+    const scale = drag.scale
+    drag = null
+    root.removeAttribute(BAR_EDGE_ATTR)
+    $barScale.set(scale)
+  }
+  document.addEventListener('pointerup', end, true)
+  document.addEventListener('pointercancel', end, true)
+  document.addEventListener('dblclick', e => {
+    if (!edgeHit(e)) return
+    stop(e)
+    $barScale.set(1)
+  }, true)
 }
 
 const STORE_ORDER = 'providerOrder'
@@ -127,7 +209,7 @@ function bindStorage(s) {
     const order = storage.get(STORE_ORDER, null)
     if (Array.isArray(order)) $order.set(order.filter(x => typeof x === 'string'))
     const scale = storage.get(STORE_BAR_SCALE, null)
-    if (BAR_SCALES.indexOf(scale) !== -1) $barScale.set(scale)
+    if (typeof scale === 'number') $barScale.set(clampBarScale(scale))
     const quota = storage.get(STORE_BAR_QUOTA, null)
     if (quota && typeof quota === 'object' && !Array.isArray(quota)) $barQuota.set(quota)
     $alertAt.set(cleanAlertMap(storage.get(STORE_ALERT_AT, null)))
@@ -144,6 +226,7 @@ function bindStorage(s) {
     applyBarScale(v)
   })
   applyBarScale($barScale.get())
+  bindBarResize()
   $barQuota.listen(v => persist(STORE_BAR_QUOTA, v))
   $alertAt.listen(v => persist(STORE_ALERT_AT, v))
   $resetAbsolute.listen(v => persist(STORE_RESET_ABSOLUTE, v))
@@ -2321,11 +2404,19 @@ function UsagePanel() {
             style: { fontSize: 11, color: 'var(--ui-text-secondary)', whiteSpace: 'nowrap' },
             children: 'bar size'
           }),
-          miniSegments({
-            options: BAR_SCALES.map(v => ({ id: String(v), label: v + 'x' })),
-            value: String(barScale),
-            onChange: id => $barScale.set(Number(id)),
-            label: 'Bar size'
+          jsx('input', {
+            type: 'range',
+            min: BAR_SCALE_MIN,
+            max: BAR_SCALE_MAX,
+            step: 0.05,
+            value: barScale,
+            'aria-label': 'Bar size',
+            onChange: e => $barScale.set(clampBarScale(e.target.value)),
+            style: { flex: '1 1 0%', minWidth: 0, accentColor: 'var(--ui-accent)' }
+          }),
+          jsx('span', {
+            style: { fontSize: 11, ...MONO, color: 'var(--ui-text-tertiary)', minWidth: 34, textAlign: 'right' },
+            children: barScale + 'x'
           })
         ]
       })

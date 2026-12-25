@@ -14,6 +14,6 @@ updated: 2026-12-25
 | 3 | Draw logos in the status bar in place of names | done | | Nous has no logo yet (its mark is 19 KB of path data) |
 | 4 | Install Hermes from the fork | done | | Removed the catalog copy, installed from the fork URL |
 | 5 | Add brand colours, drop the gauge icon, drag to reorder | done | | Order is shared by the panel and the bar |
-| 6 | Add a bar size setting that scales the whole status bar | done | | 1.5x by default; a style tag from this plugin, because his theme is a plugin theme and a skin file would not reach it |
+| 6 | Make the status bar resizable | done | | Drag its top edge or use the slider in the panel; 1.5x by default. A style tag from this plugin. The first try only matched the classic footer, and his app draws the floating bar (`portal-status-bar`) |
 | 7 | Check the bar and the Antigravity card in the app | queued | | Christian, after:6: logos, colours, dragging, bar size, the Antigravity card |
 | 8 | Offer the Antigravity card upstream as a pull request | queued | | Only if he wants it |

@@ -70,6 +70,7 @@ providers are omitted from the panel entirely.
 | Kimi | `KIMI_API_KEY` or `MOONSHOT_API_KEY` | `https://api.kimi.com/coding/v1/usages` (the booster balance is an indicative row and never flags or alerts; falls back to the Moonshot balance at `https://api.moonshot.ai/v1/users/me/balance`, then `https://api.moonshot.cn/v1/users/me/balance`) |
 | MiniMax | `MINIMAX_CN_API_KEY` (mainland) or `MINIMAX_API_KEY` (global); the CN key is tried first and both are probed when both are set, since M Plan subscription keys are region-bound | `https://api.minimaxi.com/v1/token_plan/remains` then `https://www.minimax.cn/v1/token_plan/remains` for mainland, `https://api.minimax.io/v1/token_plan/remains` then `https://www.minimax.io/v1/token_plan/remains` for global |
 | DeepSeek | `DEEPSEEK_API_KEY` | `https://api.deepseek.com/user/balance` |
+| Antigravity (Gemini) | None read: the Antigravity CLI uses its own sign-in. The card stays hidden when `agy` is not installed | `agy usage --json` (a subprocess; no model runs) |
 
 [Claude Subscription DirectSDK]: https://github.com/NousResearch/hermes-official-plugins/tree/main/claude-subscription-directsdk
 
@@ -82,8 +83,8 @@ OpenCode Zen (the metered API) is not tracked yet; this card covers the Go subsc
   credential CLIs. Providers marked as resolved by Hermes use the app's own
   account-usage helpers (the same code path as Hermes' `/usage` surfaces,
   including Hermes' normal credential upkeep).
-- **No subprocesses of its own.** Every call this plugin makes is an
-  in-process `httpx` request. Hermes helpers it uses may run their own tools:
+- **One subprocess of its own.** Antigravity is read with `agy usage --json`;
+  every other call this plugin makes is an in-process `httpx` request. Hermes helpers it uses may run their own tools:
   the Copilot token resolver on older Hermes can call `gh auth token`, and the
   DirectSDK provider runs the Claude Code CLI behind a zero-inference gate.
 - **Sanitized error text.** A provider failure shown in the panel is short and

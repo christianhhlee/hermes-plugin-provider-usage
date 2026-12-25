@@ -50,8 +50,10 @@ Endpoints hit (GET, machine credentials attached):
   subscription keys are region-bound
 - https://api.github.com/copilot_internal/user
 
-All provider HTTPS calls use httpx in-process; this plugin spawns no
-subprocesses. The DirectSDK provider's own usage hook runs the Claude Code CLI
+All provider HTTPS calls use httpx in-process. The one subprocess this plugin
+spawns is ``agy usage --json`` for Antigravity, which has no usage endpoint of
+its own to call: the Antigravity CLI reads its own sign-in and prints the
+account quota without running a model. The DirectSDK provider's own usage hook runs the Claude Code CLI
 behind a zero-inference admission gate; that is the provider's code.
 
 Rate limits: a provider that answers 429 with ``retry-after`` is paused until then;
@@ -67,6 +69,8 @@ import logging
 import math
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -2086,6 +2090,100 @@ def fetch_minimax():
     return {"id": "minimax", "status": "ok", "windows": windows}
 
 
+# --------------------------------------------------------------------------- #
+# Antigravity (Gemini): the CLI's own `agy usage --json`. No credential is read
+# here; the CLI uses its own sign-in and runs no model for this command.
+# --------------------------------------------------------------------------- #
+
+AGY_TIMEOUT_S = 10.0
+_AGY_WINDOWS = {"5h": 5 * 3600, "weekly": 7 * 86400, "monthly": 30 * 86400}
+_AGY_PRIMARY_GROUP = "gemini models"
+
+
+def _agy_binary():
+    """The Antigravity CLI, or None. A desktop app's PATH can miss ~/.local/bin."""
+    found = shutil.which("agy")
+    if found:
+        return found
+    local = HOME / ".local" / "bin" / "agy"
+    return str(local) if os.access(local, os.X_OK) else None
+
+
+def _agy_usage_json(binary):
+    timeout = AGY_TIMEOUT_S
+    left = _time_left()
+    if left is not None:
+        if left <= 0.05:
+            raise _Timeout("timeout")
+        timeout = min(timeout, left)
+    try:
+        done = subprocess.run(
+            [binary, "usage", "--json"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise _Timeout("timeout") from None
+    try:
+        payload = json.loads(done.stdout or "")
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        raise _ProviderError("agy usage exit %d" % done.returncode)
+    return payload
+
+
+def _agy_windows(payload):
+    """Window rows from an `agy usage --json` body; [] when it carries none."""
+    data = ((payload or {}).get("command") or {}).get("data") or {}
+    groups = data.get("groups") if isinstance(data, dict) else None
+    windows = []
+    for group in groups or []:
+        if not isinstance(group, dict):
+            continue
+        name = str(group.get("name") or "").strip()
+        primary = name.lower() == _AGY_PRIMARY_GROUP
+        for bucket in group.get("buckets") or []:
+            if not isinstance(bucket, dict):
+                continue
+            left = _num(bucket.get("remaining_fraction"))
+            if left is None:
+                continue
+            kind = str(bucket.get("window") or "").strip().lower()
+            seconds = _AGY_WINDOWS.get(kind)
+            reset = bucket.get("reset_time")
+            resets_at = reset if isinstance(reset, str) and _epoch_from_iso(reset) else None
+            used = (1.0 - left) * 100.0
+            if primary:
+                row = _window(kind or "Quota", used, resets_at, duration=seconds)
+            else:
+                # Another model group has its own quota: one model row per window.
+                match = _duration_match(seconds) if seconds else None
+                label = "%s %s" % (name or "Other", match[0] if match else kind)
+                row = _window(
+                    label.strip(), used, resets_at, duration=seconds, scope="model", model=name
+                )
+            if row is not None:
+                windows.append(row)
+    return windows
+
+
+def fetch_antigravity():
+    binary = _agy_binary()
+    if not binary:
+        raise _Skip("antigravity")
+    payload = _agy_usage_json(binary)
+    if payload.get("status") != "SUCCESS":
+        raise _ProviderError("agy usage status %s" % str(payload.get("status"))[:40])
+    windows = _agy_windows(payload)
+    if not windows:
+        raise _ProviderError("agy usage returned no quota rows")
+    return {"id": "antigravity", "status": "ok", "windows": windows}
+
+
 # Every provider the panel knows, in display order. The three names below derive
 # from it; runtime code reads those names, so a test can replace them.
 PROVIDERS = {
@@ -2138,6 +2236,12 @@ PROVIDERS = {
         "tag": "Balance",
         "code": "deepseek",
         "fetch": fetch_deepseek,
+    },
+    "antigravity": {
+        "name": "Antigravity",
+        "tag": "Gemini",
+        "code": "agy",
+        "fetch": fetch_antigravity,
     },
 }
 

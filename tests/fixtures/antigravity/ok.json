@@ -1,0 +1,33 @@
+{
+  "status": "SUCCESS",
+  "command": {
+    "name": "usage",
+    "data": {
+      "groups": [
+        {
+          "name": "Gemini Models",
+          "buckets": [
+            {
+              "id": "gemini-weekly",
+              "name": "Weekly Limit Remaining",
+              "window": "weekly",
+              "remaining_fraction": 0.5037913918495178,
+              "reset_time": "2026-12-28T12:04:09Z"
+            },
+            {
+              "id": "gemini-5h",
+              "name": "Five Hour Limit Remaining",
+              "window": "5h",
+              "remaining_fraction": 0.9730820059776306,
+              "reset_time": "2026-12-26T00:43:45Z"
+            }
+          ]
+        },
+        {
+          "name": "Third-Party Models",
+          "buckets": []
+        }
+      ]
+    }
+  }
+}

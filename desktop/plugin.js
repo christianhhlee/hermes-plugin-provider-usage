@@ -447,7 +447,12 @@ const PROVIDER_ALIASES = {
   'github-copilot': 'copilot',
   'github-models': 'copilot',
   'github-model': 'copilot',
-  or: 'openrouter'
+  or: 'openrouter',
+  agy: 'antigravity',
+  'agy-mcp': 'antigravity',
+  'antigravity-acp': 'antigravity',
+  'antigravity-acp-mcp': 'antigravity',
+  'antigravity-acp-replay': 'antigravity'
 }
 
 export function normaliseProvider(raw) {

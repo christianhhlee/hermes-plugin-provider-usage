@@ -81,6 +81,11 @@ CASES = {
         ("ok_multi_currency.json", "http", "ok"),
         ("skip_no_key.json", "no_key", "skip"),
     ],
+    "antigravity": [
+        ("ok.json", "agy", "ok"),
+        ("error_status.json", "agy", "error"),
+        ("skip_no_cli.json", "no_agy", "skip"),
+    ],
 }
 
 
@@ -201,6 +206,11 @@ class FixtureCaseTest(unittest.TestCase):
                 return key_body if url.endswith("/key") else credits_body
 
             API._http_json = http
+        elif mode in ("agy", "no_agy"):
+            for name in ("_agy_binary", "_agy_usage_json"):
+                self.addCleanup(setattr, API, name, getattr(API, name))
+            API._agy_binary = lambda: "agy" if mode == "agy" else None
+            API._agy_usage_json = lambda binary: body
         elif mode == "no_key":
             API._secret = lambda *names: None
             API._read_text = lambda path: "{}"

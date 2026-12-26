@@ -1077,7 +1077,7 @@ test('quota cells put label and value on one line above the bar', async () => {
   assert.equal(value.props.style.marginLeft, 'auto')
   assert.equal(value.props.style.flex, 'none')
   assert.equal(nodeText(value), '20%')
-  const bar = cell.props.children[1]
+  const bar = cell.props.children[1].props.children[0]
   assert.equal(bar.props.style.height, 4)
 })
 
@@ -1176,7 +1176,7 @@ test('a money row with no used_pct draws no track and no fill', async () => {
   const row = providerRowElement(p, { mode: 'used', pins: [], barIds: [], expanded: false })
   const grid = row.props.children[1]
   const cell = grid.props.children[0]
-  const bar = cell.props.children[1]
+  const bar = cell.props.children[1].props.children[0]
   assert.equal(bar.props.style.background, 'transparent')
   assert.equal(bar.props.children, null)
 })
@@ -3562,4 +3562,49 @@ test('the footer keeps auto refresh and the value control on one row', async () 
   assert.ok(nodeText(foot[0]).includes('auto refresh'))
   const mode = findNodes(foot[0], n => n.type === 'span' && n.props && n.props.style && n.props.style.marginLeft === 'auto')
   assert.equal(mode.length, 1)
+})
+
+test('pacePercent is the share of the window already gone', async () => {
+  const { pacePercent } = await loadPlugin()
+  const now = Date.parse('2026-11-01T00:00:00Z')
+  const week = 7 * 86400
+  const row = {
+    kind: 'window',
+    used_pct: 10,
+    duration_seconds: week,
+    resets_at: new Date(now + 5.25 * 86400 * 1000).toISOString()
+  }
+  assert.equal(pacePercent(row, now), 25)
+  assert.equal(pacePercent({ ...row, kind: 'money' }, now), null)
+  assert.equal(pacePercent({ ...row, indicative: true }, now), null)
+  assert.equal(pacePercent({ ...row, resets_at: null }, now), null)
+  assert.equal(pacePercent({ ...row, duration_seconds: null }, now), null)
+  const late = { ...row, resets_at: new Date(now + 9 * 86400 * 1000).toISOString() }
+  assert.equal(pacePercent(late, now), 0)
+})
+
+test('the quota bar carries a pace mark, flipped in remaining mode', async () => {
+  const { providerRowElement } = await loadPlugin()
+  const now = Date.parse('2026-11-01T00:00:00Z')
+  const p = {
+    id: 'zai',
+    name: 'Zai',
+    status: 'ok',
+    windows: [{
+      key: 'w', label: 'Weekly', kind: 'window', used_pct: 40, warn: false,
+      duration_seconds: 4 * 86400,
+      resets_at: new Date(now + 3 * 86400 * 1000).toISOString()
+    }]
+  }
+  const mark = (mode) => findNodes(
+    providerRowElement(p, { mode: mode, pins: [], barIds: [], now: now }),
+    n => n.props && n.props['data-pace'] !== undefined
+  )
+  const used = mark('used')
+  assert.equal(used.length, 1)
+  assert.equal(used[0].props.style.left, '25%')
+  assert.equal(mark('remaining')[0].props.style.left, '75%')
+  const noReset = { ...p, windows: [{ ...p.windows[0], resets_at: null }] }
+  assert.equal(findNodes(providerRowElement(noReset, { mode: 'used', pins: [], barIds: [], now: now }),
+    n => n.props && n.props['data-pace'] !== undefined).length, 0)
 })

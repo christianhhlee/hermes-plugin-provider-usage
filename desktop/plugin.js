@@ -898,6 +898,18 @@ export function derivedRate(row, nowMs) {
   return { duration: duration, elapsed: elapsed, rate: used / elapsed }
 }
 
+/* Where the used share would sit if use were spread evenly over the window:
+ * the elapsed share of it, 0 to 100. Null for money rows, indicative rows and
+ * windows without a length or a reset time. */
+export function pacePercent(row, nowMs) {
+  if (!row || row.kind === 'money' || row.indicative === true) return null
+  const duration = Number(row.duration_seconds)
+  const reset = Date.parse(row.resets_at)
+  if (!isFinite(duration) || duration <= 0 || !isFinite(reset)) return null
+  const elapsed = duration - (reset - nowOf(nowMs)) / 1000
+  return Math.round(clampPct((elapsed / duration) * 100) * 10) / 10
+}
+
 /* Seconds until a window reaches 100% at its derived pace, when that happens
  * before the reset. Rows with eta_seconds defer to the backend's actionable_eta;
  * the first tenth of a window is too noisy to project. */
@@ -1596,6 +1608,7 @@ function quotaCell(row, ctx) {
   const title = isMoney ? '' : resetTitle(row.resets_at)
   const dot = ctx.barHere && row.key === ctx.barKey
   const hasWidth = row.used_pct !== null && row.used_pct !== undefined
+  const pace = isMoney ? null : pacePercent(row, ctx.now)
   const ellipsis = {
     minWidth: 0,
     overflow: 'hidden',
@@ -1636,23 +1649,49 @@ function quotaCell(row, ctx) {
             : null
         ]
       }),
-      jsx('span', {
-        style: {
-          height: 4,
-          borderRadius: 2,
-          overflow: 'hidden',
-          background: hasWidth ? 'var(--ui-stroke-tertiary)' : 'transparent'
-        },
-        children: hasWidth
-          ? jsx('span', {
-              style: {
-                display: 'block',
-                height: '100%',
-                width: clampPct(view.shown) + '%',
-                background: levelColor || ACCENT_COLOR
-              }
-            })
-          : null
+      jsxs('span', {
+        style: { display: 'block', position: 'relative' },
+        children: [
+          jsx('span', {
+            key: 'bar',
+            style: {
+              display: 'block',
+              height: 4,
+              borderRadius: 2,
+              overflow: 'hidden',
+              background: hasWidth ? 'var(--ui-stroke-tertiary)' : 'transparent'
+            },
+            children: hasWidth
+              ? jsx('span', {
+                  style: {
+                    display: 'block',
+                    height: '100%',
+                    width: clampPct(view.shown) + '%',
+                    background: levelColor || ACCENT_COLOR
+                  }
+                })
+              : null
+          }),
+          hasWidth && pace !== null
+            ? jsx('span', {
+                key: 'pace',
+                'data-pace': '',
+                'aria-hidden': true,
+                style: {
+                  position: 'absolute',
+                  top: -2,
+                  bottom: -2,
+                  left: (ctx.mode === 'remaining' ? Math.round((100 - pace) * 10) / 10 : pace) + '%',
+                  width: 1,
+                  marginLeft: -0.5,
+                  borderRadius: 0.5,
+                  background: 'var(--ui-text-primary)',
+                  opacity: 0.7,
+                  pointerEvents: 'none'
+                }
+              })
+            : null
+        ]
       })
     ]
   })

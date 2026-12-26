@@ -18,6 +18,10 @@ repository; the date is the release date.
   size slider in the panel (1x to 2.5x, 1.5x by default). Double-click the
   edge for 1x. It scales the whole bar with CSS zoom, every item included, in
   both the classic footer and the floating bar.
+- [feature] Each quota bar in the panel has a thin pace mark: where the bar
+  would be if use were spread evenly over the window (the share of the window
+  already gone). Flipped in remaining mode; none on money rows or windows
+  without a reset time.
 
 ## 0.4.4 (2026-12-01)
 

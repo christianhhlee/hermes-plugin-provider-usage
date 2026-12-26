@@ -14,9 +14,8 @@ repository; the date is the release date.
 - [feature] Drag a provider by its grip in the panel to reorder. The bar
   follows the same order, and stops moving near-limit providers to the front
   once an order is set.
-- [feature] The status bar is resizable: drag its top edge, or use the bar
-  size slider in the panel (1x to 2.5x, 1.5x by default). Double-click the
-  edge for 1x. It scales the whole bar with CSS zoom, every item included, in
+- [feature] The status bar is resizable: drag its top edge (1x to 2.5x,
+  1.5x by default). Double-click the edge for 1x. It scales the whole bar with CSS zoom, every item included, in
   both the classic footer and the floating bar.
 - [feature] Each quota bar in the panel has a thin pace mark: where the bar
   would be if use were spread evenly over the window (the share of the window

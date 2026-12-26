@@ -67,7 +67,7 @@ const $order = atom(null)
 
 /* How much larger the whole status bar is drawn: 1 leaves the app's own size
  * alone. Applied with CSS zoom, so every item in the bar scales. Set by
- * dragging the bar's top edge or with the slider in the panel. */
+ * dragging the bar's top edge. */
 const BAR_SCALE_MIN = 1
 const BAR_SCALE_MAX = 2.5
 const $barScale = atom(1.5)
@@ -2240,7 +2240,6 @@ function UsagePanel() {
   const [alertFor, setAlertFor] = useState(null)
   const [spinning, setSpinning] = useState(false)
   const order = useValue($order)
-  const barScale = useValue($barScale)
   const [dragId, setDragId] = useState(null)
   const [overId, setOverId] = useState(null)
 
@@ -2429,33 +2428,6 @@ function UsagePanel() {
               onChange: id => $mode.set(id),
               label: 'Value shown'
             })
-          })
-        ]
-      }),
-      jsxs('div', {
-        key: 'size',
-        style: {
-          display: 'flex', alignItems: 'center', gap: 8,
-          borderTop: '1px solid var(--ui-stroke-tertiary)', padding: '9px 14px'
-        },
-        children: [
-          jsx('span', {
-            style: { fontSize: 11, color: 'var(--ui-text-secondary)', whiteSpace: 'nowrap' },
-            children: 'bar size'
-          }),
-          jsx('input', {
-            type: 'range',
-            min: BAR_SCALE_MIN,
-            max: BAR_SCALE_MAX,
-            step: 0.05,
-            value: barScale,
-            'aria-label': 'Bar size',
-            onChange: e => $barScale.set(clampBarScale(e.target.value)),
-            style: { flex: '1 1 0%', minWidth: 0, accentColor: 'var(--ui-accent)' }
-          }),
-          jsx('span', {
-            style: { fontSize: 11, ...MONO, color: 'var(--ui-text-tertiary)', minWidth: 34, textAlign: 'right' },
-            children: barScale + 'x'
           })
         ]
       })
